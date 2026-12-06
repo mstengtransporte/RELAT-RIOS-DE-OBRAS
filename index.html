@@ -637,6 +637,9 @@ tfoot td.col-sem{background:rgba(255,255,255,.12);color:rgba(255,255,255,.9)}
 .ose-card.s-sem .ose-name-input{border-bottom-color:#b0bdd0;color:#0a1628;font-size:20px}
 .ose-name-input::placeholder{opacity:.75;color:#5a6a85}
 .ose-name-print-text{display:none}
+.ose-disc-row{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 14px;background:#fff7e0;border-bottom:2px solid #b45309;font-weight:900;font-size:11px;color:#7a4a00;text-transform:uppercase}
+.ose-disc-row.show{display:flex}
+.ose-disc-sel{flex:1;min-width:150px;max-width:280px;padding:5px 6px;border:2px solid #b45309;font-weight:900;font-size:13px;text-transform:uppercase;background:#fff;color:#000}
 .ose-status-sel{
   padding:8px 14px;border:2px solid rgba(255,255,255,.4);
   font-size:13px;font-weight:900;cursor:pointer;outline:none;
@@ -2120,7 +2123,7 @@ body.dark :is(input:not(.hrs):not([type=checkbox]):not([type=radio]):not(:focus)
      fontes) — os dois sistemas usam a mesma "moldura" de login, só
      o papel de parede muda entre eles. -->
 <div id="login-overlay" style="position:fixed;inset:0;z-index:99999;background:#0b1220 url('login-fundo-rdo.jpg') center center / cover no-repeat;color-scheme:dark">
-  <div style="position:absolute;bottom:6px;right:8px;font-size:9px;color:rgba(255,255,255,.35);font-family:monospace;pointer-events:none">v2026.10.73-requisicao</div>
+  <div style="position:absolute;bottom:6px;right:8px;font-size:9px;color:rgba(255,255,255,.35);font-family:monospace;pointer-events:none">v2026.12.06-disciplina-por-ose</div>
   <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% - 32px);max-width:380px;background:rgb(10,17,32);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.6);text-transform:none;font-weight:400">
     <h1 style="font-size:20px;margin:0 0 4px;color:#fff;text-align:center;font-weight:700">RDO <span style="color:#3ea6ff">Master Energy</span></h1>
     <p style="margin:0 0 24px;text-align:center;color:#9ca3af;font-size:13px;letter-spacing:.5px;font-weight:600">DIÁRIO DE OBRA PRO</p>
@@ -2259,7 +2262,7 @@ body.dark :is(input:not(.hrs):not([type=checkbox]):not([type=radio]):not(:focus)
       <div class="hfield"><label>Obra / Projeto (Cliente)</label><select id="h-obra" onchange="onMudarClienteSelecionado();ajustarFontePorTextoSelect(this);revalidarNRDOSeNovo();atualizarInfoUltimoRDOObra();verificarDuplicidadeObraData()" style="text-transform:uppercase"><option value="">Selecione...</option></select>
         <div id="info-ultimo-rdo-obra" class="no-print" style="display:none;font-size:10.5px;font-weight:700;margin-top:3px"></div>
       </div>
-      <div class="hfield"><label>Disciplina</label><select id="h-disc" onchange="atualizarBannerObra();ajustarFontePorTextoSelect(this)" style="text-transform:uppercase">
+      <div class="hfield"><label>Disciplina</label><select id="h-disc" onchange="atualizarBannerObra();ajustarFontePorTextoSelect(this);atualizarDiscOse()" style="text-transform:uppercase">
         <option value="">— Selecione —</option>
         <option value="MECÂNICA">MECÂNICA</option>
         <option value="ELÉTRICA">ELÉTRICA</option>
@@ -2269,6 +2272,7 @@ body.dark :is(input:not(.hrs):not([type=checkbox]):not([type=radio]):not(:focus)
         <option value="PINTURA">PINTURA</option>
 <option value="ISOLAMENTO">ISOLAMENTO</option>
         <option value="TÉC. SEGURANÇA">TÉC. SEGURANÇA</option>
+        <option value="VÁRIAS">VÁRIAS</option>
       </select></div>
       <div class="hfield"><label>Encarregado <span style="font-weight:400;font-size:9px;opacity:.7">(automático)</span></label><div id="h-enc" class="hfield-readonly-wrap" tabindex="-1"></div></div>
       <div class="hfield" style="border-right:none"><label>Feriado <span style="font-weight:400;font-size:9px;opacity:.7">(se houver, senão deixe em branco)</span></label><input type="text" id="h-feriado" oninput="atualizarFaixaFeriado()" placeholder="Ex: Aniversário da cidade" style="text-transform:uppercase" title="Preencha só se hoje for feriado (municipal, estadual ou nacional) — isso faz as horas lançadas nesse RDO contarem 100% de hora extra automaticamente. Domingo já é automático, não precisa preencher aqui."></div>
@@ -3436,7 +3440,7 @@ function coletarResumoPorEncarregado(){
         trabalhadores
       });
     });
-    r.rdosDetalhe.push({key:k,data:h.data,obra:h.obra||'—',nrdo:h.nrdo||'—',disc:h.disc||'—',totalHoras:totalRDO,atividades,criadoEm:d.criadoEm||null});
+    r.rdosDetalhe.push({key:k,data:h.data,obra:h.obra||'—',nrdo:h.nrdo||'—',disc:discResumo(h,d.oses)||'—',totalHoras:totalRDO,atividades,criadoEm:d.criadoEm||null});
   }
   const resultado=Object.values(porEnc).map(r=>({...r,rdos:r.rdos.size,obras:r.obras.size,rdosDetalhe:r.rdosDetalhe.sort((a,b)=>b.data.localeCompare(a.data))}));
   _cacheResumoEncarregado=resultado;
@@ -3890,7 +3894,7 @@ async function deletarAtividadeExecutivo(rdoKey,oseIndex,nomeEncarregado){
     const raw=localStorage.getItem(rdoKey);
     if(raw){
       const d=JSON.parse(raw);
-      if(d.oses&&d.oses[oseIndex]) d.oses[oseIndex]={name:d.oses[oseIndex].name||'',status:'sem',desc:'',descText:'',resp:''};
+      if(d.oses&&d.oses[oseIndex]) d.oses[oseIndex]={name:d.oses[oseIndex].name||'',status:'sem',desc:'',descText:'',resp:'',disc:d.oses[oseIndex].disc||''};
       (d.workers||[]).forEach(w=>{
         if(w.hrs) w.hrs[oseIndex]='';
         if(w.hst) w.hst[oseIndex]='normal';
@@ -4099,6 +4103,16 @@ const _filaSyncPorRdo={};
 // numeração da obra racharia. Por isso, antes de enviar (e ao abrir/atualizar), conferimos no banco o nome atual
 // da obra DESTE RDO e adotamos. A obra de um RDO enviado já era travada pra ninguém trocar por engano: aqui ela
 // só acompanha a renomeação feita pelo administrador. Falha de rede/permissão nunca bloqueia nada.
+// Busca as OSEs na nuvem JÁ com a disciplina de cada uma. Se o banco ainda não tem a coluna
+// (SQL 27 não rodado), tenta de novo sem ela — assim nada para de funcionar por ordem de subida.
+async function buscarOsesDaNuvem(supabaseClient,rdoIds){
+  const base='rdo_id,ose_numero,nome,status,descricao,responsavel';
+  let r=await supabaseClient.from('rdo_oses').select(base+',disciplina').in('rdo_id',rdoIds).limit(50000);
+  if(r.error&&/disciplina/i.test(String(r.error.message||r.error.details||''))){
+    r=await supabaseClient.from('rdo_oses').select(base).in('rdo_id',rdoIds).limit(50000);
+  }
+  return r;
+}
 async function obraAtualDoRDONoServidor(supabaseClient,rdoKey){
   try{
     const{data,error}=await supabaseClient.from('rdos').select('obra').eq('rdo_key',rdoKey).maybeSingle();
@@ -4204,7 +4218,8 @@ async function _syncSalvarSupabaseReal(d,rdoKey){
     // pra confundir a sincronização.
     const osesRows=(d.oses||[]).map((o,idx)=>({
       ose_numero:idx+1,nome:o.name||null,
-      status:o.status||'sem',descricao:o.desc||null,responsavel:o.resp||null
+      status:o.status||'sem',descricao:o.desc||null,responsavel:o.resp||null,
+      disciplina:(ehDiscVarias(h.disc)&&String(o.disc||'').trim())?String(o.disc).trim():null
     }));
     const workersRows=(d.workers||[])
       .filter(w=>w.name||(w.hrs||[]).some(v=>v))
@@ -4350,7 +4365,7 @@ async function buscarERestaurarDaNuvem(dataDe,dataAte){
         // SEM avisar nem dar erro — só devolve as primeiras e para, fazendo o app
         // achar que já trouxe tudo quando na verdade faltou gente/hora, silenciosamente.
         // 50.000 é generoso o bastante pra nunca ser um problema real no uso normal.
-        supabaseClient.from('rdo_oses').select('rdo_id,ose_numero,nome,status,descricao,responsavel').in('rdo_id',rdoIds).limit(50000),
+        buscarOsesDaNuvem(supabaseClient,rdoIds),
         supabaseClient.from('rdo_workers').select('rdo_id,worker_index,nome,funcao,veiculo,hrs,hst').in('rdo_id',rdoIds).limit(50000)
       ]);
       if(oses.error) throw oses.error;
@@ -4371,7 +4386,7 @@ async function buscarERestaurarDaNuvem(dataDe,dataAte){
         const osesArr=Array.from({length:NUM_OSE},(_,idx)=>{
           const n=idx+1;
           const achada=(osesPorRdo[r.id]||[]).find(o=>o.ose_numero===n);
-          return{name:achada?.nome||'',status:achada?.status||'sem',desc:achada?.descricao||'',descText:achada?.descricao||'',resp:achada?.responsavel||''};
+          return{name:achada?.nome||'',status:achada?.status||'sem',desc:achada?.descricao||'',descText:achada?.descricao||'',resp:achada?.responsavel||'',disc:achada?.disciplina||''};
         });
         const workersArr=(workersPorRdo[r.id]||[])
           .slice().sort((a,b)=>(a.worker_index??0)-(b.worker_index??0))
@@ -4781,8 +4796,10 @@ let _ultimaVerificacaoPendentes=0;
 // Define exatamente o que é um RDO "completo" — mesma regra usada pra liberar o envio
 // em salvarRDO() (Data, Obra, Disciplina, Encarregado). Reaproveitar essa definição
 // garante que o aviso e o botão de enviar NUNCA discordem sobre o que está "pronto".
-function rdoEstaCompleto(h){
-  return !!(h?.data&&h?.obra&&h.obra.trim()&&h?.disc&&h.disc.trim()&&h?.enc&&h.enc.trim());
+function rdoEstaCompleto(h,d){
+  const basico=!!(h?.data&&h?.obra&&h.obra.trim()&&h?.disc&&h.disc.trim()&&h?.enc&&h.enc.trim());
+  if(!basico) return false;
+  return !oseSemDisciplina(d); // "VÁRIAS" com OSE sem disciplina ainda não está pronto pra enviar
 }
 
 function atualizarAvisoRDOsPendentes(forcar=false){
@@ -4826,7 +4843,7 @@ function atualizarAvisoRDOsPendentes(forcar=false){
       if(!h?.obra||!h.obra.trim()) continue; // sem Obra nenhuma ainda — nem rascunho de verdade é, ignora
       if(!ehMeuRascunho(h)) continue; // rascunho de outro encarregado (ou de outro perfil) — nunca conta, nem pro Admin
       const id=extrairIdDaChave(k)||k; // agrupa pelo id fixo; sem id (RDO bem antigo), usa a própria chave
-      if(!rdoEstaCompleto(h)){ idsIncompletos.add(id); continue; }
+      if(!rdoEstaCompleto(h,d)){ idsIncompletos.add(id); continue; }
       // CORREÇÃO (2026-08-31): antes de soar o alarme urgente, confere se já existe algo
       // parecido confirmado na nuvem — se tiver, não é "esqueceu de enviar", é rastro
       // órfão de uma tentativa anterior. Some do alarme vermelho, mas nunca é apagado
@@ -4892,14 +4909,14 @@ function renderizarListaPendentes(){
       if(!ehMeuRascunho(h)) continue;
       if(h?.obra&&h.obra.trim()){
         const id=extrairIdDaChave(k)||k;
-        if(!pendentesPorId[id]) pendentesPorId[id]={id,key:k,data:h.data||'',obra:h.obra,disc:h.disc||'',enc:h.enc||'',nrdo:h.nrdo||'',todasChaves:[]};
+        if(!pendentesPorId[id]) pendentesPorId[id]={id,key:k,data:h.data||'',obra:h.obra,disc:h.disc||'',enc:h.enc||'',nrdo:h.nrdo||'',oseSemDisc:oseSemDisciplina(d),todasChaves:[]};
         // Guarda TODAS as gavetas desse mesmo RDO (pode ter mais de uma, órfã de troca
         // de data antiga) — sem isso, apagar só a mostrada deixava as outras escondidas
         // pra trás, e elas voltavam a aparecer na próxima abertura da lista, parecendo
         // que "não apagou de verdade".
         pendentesPorId[id].todasChaves.push(k);
         if(h.data>pendentesPorId[id].data){
-          pendentesPorId[id]={...pendentesPorId[id],key:k,data:h.data||'',obra:h.obra,disc:h.disc||'',enc:h.enc||'',nrdo:h.nrdo||''};
+          pendentesPorId[id]={...pendentesPorId[id],key:k,data:h.data||'',obra:h.obra,disc:h.disc||'',enc:h.enc||'',nrdo:h.nrdo||'',oseSemDisc:oseSemDisciplina(d)};
         }
       }
     }catch(e){}
@@ -4928,6 +4945,7 @@ function renderizarListaPendentes(){
       const faltando=[];
       if(!item.data) faltando.push('Data');
       if(!item.disc||!item.disc.trim()) faltando.push('Disciplina');
+      if(item.oseSemDisc) faltando.push('Disciplina de cada OSE');
       if(!item.enc||!item.enc.trim()) faltando.push('Encarregado');
       const completo=faltando.length===0;
       // CORREÇÃO (2026-08-31): confere se já existe algo parecido confirmado na nuvem —
@@ -5032,6 +5050,7 @@ function descartarRdoPendente(todasChaves){
     popularSelectEncarregado();
     for(let o=1;o<=NUM_OSE;o++) oseStatus[o]='sem';
     if(typeof buildOSECards==='function') buildOSECards();
+    try{ atualizarDiscOse(); }catch(e){}
     if(typeof atualizarBannerObra==='function') atualizarBannerObra();
   }
   showToast(`🗑️ RDO descartado${grupo.length>1?` (${grupo.length} versões removidas)`:''}${eOAtivoNaTela?' — a tela foi limpa também':''}.`,'#16a34a');
@@ -7326,6 +7345,55 @@ function renumerarLinhasVisiveis(){
 // por trás (estrutura de dados, banco, PDF, Excel — nada disso muda), é só visual.
 let oseVisiveisCount=1;
 
+// ═══ DISCIPLINA POR OSE (2026-12-06) ═══
+// Quando o cabeçalho do RDO é "VÁRIAS", cada OSE ganha a sua própria disciplina (mesma lista
+// do cabeçalho). Com qualquer outra disciplina no cabeçalho, nada disso aparece nem é gravado.
+function ehDiscVarias(v){ return /^v[aá]rias$/i.test(String(v==null?'':v).trim()); }
+// Disciplina que vale para UMA OSE: a dela quando o RDO é "VÁRIAS" e ela foi escolhida;
+// em todos os outros casos, a do cabeçalho (é assim que todos os RDOs antigos continuam iguais).
+function discDaOse(h,o){
+  const hd=(h&&h.disc)||'';
+  if(ehDiscVarias(hd)){ const x=String((o&&o.disc)||'').trim(); if(x) return x; }
+  return hd;
+}
+// Texto curto das disciplinas de um RDO inteiro (nome de arquivo, PDF, Excel, busca):
+// uma só → ela; de 2 a 3 → "CIVIL + MECÂNICA"; mais de 3 (ou nenhuma escolhida) → "VÁRIAS".
+function discResumo(h,oses){
+  const hd=(h&&h.disc)||'';
+  if(!ehDiscVarias(hd)) return hd;
+  const vistos=[];
+  (oses||[]).forEach(o=>{
+    if(!o||!(o.name||'').trim()) return;
+    const x=String(o.disc||'').trim().toUpperCase();
+    if(x&&!vistos.includes(x)) vistos.push(x);
+  });
+  return (vistos.length>=1&&vistos.length<=3)?vistos.join(' + '):'VÁRIAS';
+}
+// true quando o RDO é "VÁRIAS" e alguma OSE com nome ou com horas ficou sem disciplina.
+function oseSemDisciplina(d){
+  if(!d||!d.header||!ehDiscVarias(d.header.disc)) return false;
+  return (d.oses||[]).some((o,idx)=>{
+    const temHoras=(d.workers||[]).some(w=>parseHrs((w.hrs||[])[idx]||'')>0);
+    return ((o&&o.name&&o.name.trim())||temHoras)&&!String((o&&o.disc)||'').trim();
+  });
+}
+function opcoesDiscOse(){
+  const sel=document.getElementById('h-disc');
+  let html='<option value="">— Selecione —</option>';
+  if(sel) [...sel.options].forEach(op=>{ if(op.value&&!ehDiscVarias(op.value)) html+=`<option value="${op.value}">${op.value}</option>`; });
+  return html;
+}
+// Mostra/esconde a caixa de disciplina de cada OSE conforme o cabeçalho; ao sair de "VÁRIAS"
+// as escolhas das OSEs são apagadas (nunca fica disciplina de OSE contradizendo o cabeçalho).
+function atualizarDiscOse(){
+  const varias=ehDiscVarias(document.getElementById('h-disc')?.value);
+  for(let o=1;o<=NUM_OSE;o++){
+    const row=document.getElementById(`ose-disc-row-${o}`);
+    if(row) row.classList.toggle('show',varias);
+    const sel=document.getElementById(`ose-disc-${o}`);
+    if(sel&&!varias&&sel.value) sel.value='';
+  }
+}
 function buildOSECards(){
   oseVisiveisCount=1; // toda vez que a tela é remontada (RDO novo), volta a mostrar só 1
   const grid=document.getElementById('ose-grid');
@@ -7424,6 +7492,7 @@ function makeOSECard(o){
       <select class="ose-status-sel" id="ose-status-${o}" onchange="updateOSEStatus(${o})">${opts}</select>
       <button type="button" id="ose-hide-${o}" onclick="esconderUltimaOSE(${o})" title="Esconder esta OSE (não está sendo usada)" style="display:none;background:rgba(0,0,0,.35);border:2px solid #fff;color:#fff;border-radius:4px;width:24px;height:24px;font-size:14px;font-weight:900;cursor:pointer;flex-shrink:0;line-height:1">✕</button>
     </div>
+    <div class="ose-disc-row" id="ose-disc-row-${o}"><span>🔧 Disciplina desta OSE:</span><select class="ose-disc-sel" id="ose-disc-${o}">${opcoesDiscOse()}</select></div>
     <div class="ose-orc-nota no-print" id="ose-nota-${o}"></div>
     <div class="ose-body">
       <div>
@@ -7819,7 +7888,7 @@ function getFormData(){
   });
   const oses=[];
   for(let o=1;o<=NUM_OSE;o++){
-    oses.push({name:document.getElementById(`ose-name-${o}`)?.value||'',status:document.getElementById(`ose-status-${o}`)?.value||'sem',desc:document.getElementById(`ose-desc-${o}`)?.innerHTML||'',descText:document.getElementById(`ose-desc-${o}`)?.innerText||'',resp:document.getElementById(`ose-resp-${o}`)?.value||''});
+    oses.push({name:document.getElementById(`ose-name-${o}`)?.value||'',status:document.getElementById(`ose-status-${o}`)?.value||'sem',desc:document.getElementById(`ose-desc-${o}`)?.innerHTML||'',descText:document.getElementById(`ose-desc-${o}`)?.innerText||'',resp:document.getElementById(`ose-resp-${o}`)?.value||'',disc:(ehDiscVarias(document.getElementById('h-disc')?.value)?(document.getElementById(`ose-disc-${o}`)?.value||''):'')});
   }
   return{header:{nrdo:document.getElementById('h-nrdo').value,data:document.getElementById('h-data').value,obra:document.getElementById('h-obra').value,enc:nomeEncarregadoSeguro(),encId:usuarioAtual?.id||null,disc:document.getElementById('h-disc').value,feriado:document.getElementById('h-feriado')?.value||''},rowCounter,workers,oses,namesList,funcsList,vehiclesList};
 }
@@ -8394,7 +8463,10 @@ function restaurarEstadoCompleto(d){
       if(nEl)nEl.value=o.name||'';
       if(dEl)dEl.innerHTML=o.desc||''; // innerHTML preserva a formatação rica
       if(rEl)rEl.value=o.resp||'';
+      const dsEl=document.getElementById(`ose-disc-${n}`);
+      if(dsEl){ if(o.disc) garantirValorNoSelect(dsEl,o.disc); else dsEl.value=''; }
       updateSummaryOseLabel(n);
+      // (a caixa de disciplina de cada OSE é mostrada/escondida por atualizarDiscOse(), logo abaixo do loop)
       // Rede de segurança: se por algum motivo essa OSE tem nome/descrição preenchidos
       // mas o status ficou "sem atividade" (raro, mas possível em RDO bem antigo), revela
       // ela mesmo assim — nunca esconder um dado que já foi preenchido de verdade.
@@ -8405,6 +8477,7 @@ function restaurarEstadoCompleto(d){
         atualizarBotoesEsconderOSE();
       }
     });
+    atualizarDiscOse();
   }
   if(d.workers&&d.workers.length){
     rowCounter=0;
@@ -8491,8 +8564,11 @@ async function aplicarModeloNovoDia(d,proximoNRDO,manterStatus=true,dataAlvo=nul
         if(dEl) dEl.innerHTML=''; // limpa descrição para o novo dia (só quando o usuário escolheu isso)
         if(rEl) rEl.value=''; // limpa responsável para o novo dia
       }
+      const dsEl=document.getElementById(`ose-disc-${n}`);
+      if(dsEl){ if(o.disc) garantirValorNoSelect(dsEl,o.disc); else dsEl.value=''; }
       updateSummaryOseLabel(n);
     });
+    atualizarDiscOse();
   }
 
   if(d.workers&&d.workers.length){
@@ -8613,7 +8689,7 @@ async function buscarUltimoRDOSupabase(){
     const osesArr=Array.from({length:NUM_OSE},(_,idx)=>{
       const n=idx+1;
       const achada=(osesData||[]).find(o=>o.ose_numero===n);
-      return{name:achada?.nome||'',status:achada?.status||'sem',desc:achada?.descricao||'',resp:achada?.responsavel||''};
+      return{name:achada?.nome||'',status:achada?.status||'sem',desc:achada?.descricao||'',resp:achada?.responsavel||'',disc:achada?.disciplina||''};
     });
     const workersArr=(workersData||[])
       .slice().sort((a,b)=>(a.worker_index??0)-(b.worker_index??0))
@@ -8749,6 +8825,7 @@ function _criarRDOEmBranco(mensagemToast,focarObra){
   window._justificativasHoraExtra={}; // nunca deixa justificativa de um RDO vazar pro próximo
   localStorage.removeItem('rdo-last-key');
   ['h-obra','h-disc','h-feriado'].forEach(id=>{const el=document.getElementById(id); if(el) el.value='';});
+  try{ atualizarDiscOse(); }catch(e){}
   atualizarInfoUltimoRDOObra(); // limpa a info da obra anterior — campo Obra acabou de ficar vazio
   popularSelectEncarregado(); // sempre o nome de quem está logado, mesmo depois de limpar o campo
   document.getElementById('h-data').value=novaData;
@@ -9117,7 +9194,7 @@ function gerarPdfComJsPDF(){
   [{w:38,l:'Nº RDO',v:h.nrdo},{w:38,l:'DATA',v:dataFormatada},{w:38,l:'DIA DA SEMANA',v:dia},{w:76,l:'OBRA / PROJETO',v:h.obra}]
     .forEach(({w,l,v})=>{idCell(x,y,w,R1H,l,v);x+=w;});
   y+=R1H; x=M;
-  [{w:80,l:'DISCIPLINA',v:h.disc},{w:110,l:'ENCARREGADO',v:h.enc}]
+  [{w:80,l:'DISCIPLINA',v:discResumo(h,d.oses)},{w:110,l:'ENCARREGADO',v:h.enc}]
     .forEach(({w,l,v})=>{ idCell(x,y,w,R2H,l,v); x+=w; });
   y+=R2H+2;
 
@@ -9362,6 +9439,7 @@ function gerarPdfComJsPDF(){
     // Rótulo descrição
     doc.setFont('helvetica','normal'); doc.setFontSize(6); st(C.gray);
     doc.text('DESCRIÇÃO DOS SERVIÇOS REALIZADOS', M+2, y+3.8);
+    if(ehDiscVarias(h.disc)&&String(o.disc||'').trim()){ doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.text('DISCIPLINA: '+String(o.disc).toUpperCase(), M+CW-2, y+3.8, {align:'right'}); doc.setFont('helvetica','normal'); doc.setFontSize(6); }
 
     // Texto da descrição — negrito/itálico/sublinhado/cor real + imagens, respeitando maiúsc./minúsc. digitadas
     desenharDescricaoRica(doc,descVisualLines,M+2,y+8.5,descMaxWidth,8.5,DESC_LH,DESC_IMG_H,y+BH-9);
@@ -9579,6 +9657,19 @@ function validarFormularioRDO(d){
     }
   });
 
+  // ── Disciplina de cada OSE (só quando o cabeçalho é "VÁRIAS"): toda OSE com nome ou com
+  // horas precisa ter a sua disciplina, senão as horas dela não teriam onde ser somadas ──
+  if(ehDiscVarias(d.header.disc)){
+    (d.oses||[]).forEach((o,idx)=>{
+      const n=idx+1;
+      const temHorasOse=(d.workers||[]).some(w=>parseHrs((w.hrs||[])[idx]||'')>0);
+      if(((o.name||'').trim()||temHorasOse)&&!String(o.disc||'').trim()){
+        problemas.push(`Disciplina da OSE ${n}${o.name?' ('+o.name+')':''} — escolha a disciplina desta OSE`);
+        destacarCampoInvalido(document.getElementById(`ose-disc-${n}`));
+      }
+    });
+  }
+
   return [...new Set(problemas)];
 }
 
@@ -9741,7 +9832,7 @@ function getNomeArquivoXLSXPadronizado(){
   }
   const numero=sanitizarNomeArquivo(h.nrdo||'RDO-000');
   const obra=sanitizarNomeArquivo(h.obra||'Obra');
-  const disciplina=sanitizarNomeArquivo(h.disc||'Disciplina');
+  const disciplina=sanitizarNomeArquivo(discResumo(h,d.oses)||'Disciplina');
   // Nome do ENCARREGADO LOGADO no sistema (não o texto do campo do formulário) — pedido
   // explícito: o arquivo identifica quem de fato enviou, pelo login, não pelo que foi
   // digitado na tela (que normalmente é a mesma pessoa, mas nem sempre — ex: admin
@@ -9794,7 +9885,7 @@ async function exportarXLSX(){
     });
   }
   linhaInfo(4,[['Nº RDO:',h.nrdo||''],['Data:',formatarDataBR(h.data)||''],['Dia:',dia]]);
-  linhaInfo(5,[['Obra/Projeto:',(h.obra||'').toUpperCase()],['Disciplina:',(h.disc||'').toUpperCase()]]);
+  linhaInfo(5,[['Obra/Projeto:',(h.obra||'').toUpperCase()],['Disciplina:',discResumo(h,d.oses).toUpperCase()]]);
   linhaInfo(6,[['Encarregado:',(h.enc||'').toUpperCase()]]);
 
   const headerRow=8;
@@ -9894,7 +9985,7 @@ async function exportarXLSX(){
     const status=o.status||'sem';
     ws1.mergeCells(L,1,L,NCOL-1);
     const linha=ws1.getCell(L,1);
-    linha.value=`OSE 0${n} — ${o.name||'(sem nome)'}  |  Status: ${sL[status]}  |  Responsável: ${o.resp||'—'}`;
+    linha.value=`OSE 0${n} — ${o.name||'(sem nome)'}  |  Status: ${sL[status]}  |  Responsável: ${o.resp||'—'}${(ehDiscVarias(h.disc)&&String(o.disc||'').trim())?'  |  Disciplina: '+String(o.disc).toUpperCase():''}`;
     linha.font={bold:true,color:{argb:corFonte[status]},size:10};
     linha.fill={type:'pattern',pattern:'solid',fgColor:{argb:corFill[status]}};
     linha.alignment={horizontal:'left',vertical:'middle',indent:1};
@@ -10579,7 +10670,7 @@ function buscarRDOs(){
       if(ate&&data&&data>ate)return;
       // Filtro por obra
       if(obra&&!normalizarObra(h.obra||'').includes(obra))return;
-      resultados.push({key:k,data,obra:h.obra||'',nrdo:h.nrdo||'',enc:h.enc||'',disc:h.disc||''});
+      resultados.push({key:k,data,obra:h.obra||'',nrdo:h.nrdo||'',enc:h.enc||'',disc:discResumo(h,d.oses)||''});
     }catch(e){}
   });
 
@@ -11228,7 +11319,7 @@ function gerarRelatorioMultiplo(){
       let total=0;
       (d.workers||[]).forEach(w=>(w.hrs||[]).forEach((v,oi)=>{const n=parseHrs(v);oseTotals[oi+1]+=n;total+=n;}));
       grandTotal+=total;
-      resumoRows.push([dataFmt,diaStr,(h.obra||'').toUpperCase(),h.nrdo||'',(h.enc||'').toUpperCase(),(h.disc||'').toUpperCase(),total,...oseTotals.slice(1)]);
+      resumoRows.push([dataFmt,diaStr,(h.obra||'').toUpperCase(),h.nrdo||'',(h.enc||'').toUpperCase(),discResumo(h,d.oses).toUpperCase(),total,...oseTotals.slice(1)]);
       detalhes.push({d,dataFmt,diaStr,oseTotals,total});
     }catch(e){}
   });
@@ -11240,7 +11331,7 @@ function gerarRelatorioMultiplo(){
   // ABA POR RDO
   detalhes.forEach(({d,dataFmt,diaStr,oseTotals,total})=>{
     const h=d.header||{};
-    const rows=[['MASTER ENERGY — DIÁRIO DE OBRA'],[`Data: ${dataFmt} (${diaStr}) | RDO: ${h.nrdo||''} | Obra: ${(h.obra||'').toUpperCase()}`],[`Encarregado: ${(h.enc||'').toUpperCase()} | Disciplina: ${(h.disc||'').toUpperCase()}`],[]];
+    const rows=[['MASTER ENERGY — DIÁRIO DE OBRA'],[`Data: ${dataFmt} (${diaStr}) | RDO: ${h.nrdo||''} | Obra: ${(h.obra||'').toUpperCase()}`],[`Encarregado: ${(h.enc||'').toUpperCase()} | Disciplina: ${discResumo(h,d.oses).toUpperCase()}`],[]];
     rows.push(['#','FUNCIONÁRIO','FUNÇÃO','OSE01','OSE02','OSE03','OSE04','OSE05','OSE06','TOTAL H.H']);
     (d.workers||[]).forEach((w,i)=>{
       if(!w.name&&!w.hrs?.some(v=>v))return;
@@ -11252,7 +11343,7 @@ function gerarRelatorioMultiplo(){
     rows.push([]);
     (d.oses||[]).forEach((o,oi)=>{
       if(!o.name&&!o.desc)return;
-      rows.push([`OSE 0${oi+1}`,sL[o.status]||'',o.name||'','Resp:',o.resp||'','H.H:',oseTotals[oi+1]]);
+      rows.push([`OSE 0${oi+1}`,sL[o.status]||'',o.name||'','Resp:',o.resp||'','H.H:',oseTotals[oi+1],...((ehDiscVarias(h.disc)&&String(o.disc||'').trim())?['Disc:',String(o.disc).toUpperCase()]:[])]);
       if(o.desc){const tmp=document.createElement('div');tmp.innerHTML=o.desc;rows.push(['Desc:',tmp.textContent||'']);}
       rows.push([]);
     });
@@ -11314,7 +11405,7 @@ function coletarDadosExtraEscopo(dataInicio,dataFim){
             data:h.data,
             dataFmt:formatarDataBR(h.data),
             obra:h.obra||'—',
-            disc:(h.disc||'(SEM DISCIPLINA)').toUpperCase(),
+            disc:(discDaOse(h,o)||'(SEM DISCIPLINA)').toUpperCase(),
             nrdo:h.nrdo||'—',
             encarregado:(h.enc||'—').toUpperCase(),
             ose:`OSE ${String(idx+1).padStart(2,'0')}`,
@@ -12453,7 +12544,7 @@ function coletarDadosAndamento(dataInicio,dataFim){
             data:h.data,
             dataFmt:formatarDataBR(h.data),
             obra:h.obra||'—',
-            disc:(h.disc||'(SEM DISCIPLINA)').toUpperCase(),
+            disc:(discDaOse(h,o)||'(SEM DISCIPLINA)').toUpperCase(),
             nrdo:h.nrdo||'—',
             encarregado:(h.enc||'—').toUpperCase(),
             ose:`OSE ${String(idx+1).padStart(2,'0')}`,
@@ -12932,7 +13023,7 @@ function coletarDadosProjeto(dataInicio,dataFim){
       if(horasNoDia>0){
         const descTexto=(o.desc||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
         registros.push({
-          rdoKey:k,nrdo:h.nrdo||'—',disc:(h.disc||'(SEM DISCIPLINA)').toUpperCase(),
+          rdoKey:k,nrdo:h.nrdo||'—',disc:(discDaOse(h,o)||'(SEM DISCIPLINA)').toUpperCase(),
           data:h.data,dataFmt:formatarDataBR(h.data),obra:h.obra||'—',
           encarregado:(h.enc||'—').toUpperCase(),projeto:nomeProjeto.toUpperCase(),
           status:o.status,horas:horasNoDia,
@@ -13124,7 +13215,7 @@ function coletarTodosOsRegistrosFlat(){
       if(!o.status||o.status==='sem') return;
       const descTexto=(o.desc||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim()||'—';
       const base={
-        data:h.data,nrdo:formatarNRDO(h.nrdo)||'—',obra:(h.obra||'—').trim().toUpperCase(),disc:(h.disc||'(SEM DISCIPLINA)').trim().toUpperCase(),
+        data:h.data,nrdo:formatarNRDO(h.nrdo)||'—',obra:(h.obra||'—').trim().toUpperCase(),disc:(discDaOse(h,o)||'(SEM DISCIPLINA)').trim().toUpperCase(),
         encarregado:(h.enc||'—').trim().toUpperCase(),oseNumero:idx+1,nomeProjeto:(o.name||'—').toUpperCase(),
         status:o.status,descricao:descTexto.toUpperCase()
       };
@@ -14392,6 +14483,10 @@ function executarCheckIntegridade(provisorio){
       const oseLbl=`OSE ${String(idx+1).padStart(2,'0')}`;
       const horasNaOse=(d.workers||[]).reduce((s,w)=>s+parseHrs((w.hrs||[])[idx]||''),0);
 
+      // RDO "VÁRIAS" com horas numa OSE que ficou sem disciplina
+      if(ehDiscVarias(h.disc)&&horasNaOse>0&&!String(o.disc||'').trim()){
+        problemas.push({grave:false,titulo:`${dataFmt} — ${oseLbl} sem disciplina`,detalhe:'O RDO está como "VÁRIAS" e esta OSE tem horas, mas a disciplina dela não foi escolhida. Abra o RDO e escolha a disciplina da OSE.'});
+      }
       // OSE colorida (com status) mas sem nome preenchido
       if(o.status&&o.status!=='sem'&&!(o.name||'').trim()){
         problemas.push({grave:false,titulo:`${dataFmt} — ${oseLbl} sem nome de projeto`,detalhe:`Status "${STATUS_LABEL_PROJETO[o.status]||o.status}" definido, mas o campo de nome está vazio. Isso impede o agrupamento correto nos painéis de controle.`,acaoTipo:'abrir',acaoChave:k});
@@ -14783,7 +14878,7 @@ window.addEventListener('beforeinstallprompt',(e)=>{
   };
 });
 </script>
-<div class="no-print" style="position:fixed;bottom:2px;right:4px;font-size:8px;color:rgba(120,120,120,.4);font-family:monospace;pointer-events:none;z-index:5">v2026.10.73-requisicao</div>
+<div class="no-print" style="position:fixed;bottom:2px;right:4px;font-size:8px;color:rgba(120,120,120,.4);font-family:monospace;pointer-events:none;z-index:5">v2026.12.06-disciplina-por-ose</div>
 
 <!-- MODAL DE ALERTA DE PENDÊNCIAS — substitui o toast/alert escuro de antes. Aparece
      sempre que a validação unificada (validarFormularioRDO) bloqueia uma tentativa de
@@ -15269,7 +15364,7 @@ body.dark .ose-orc-nota.info{color:#93c5fd}
         const tx=String(descPor.get(r.id+'|'+a.n)||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
         descricao=tx?tx.toUpperCase():'— (sem descrição preenchida) —';
       }
-      registros.push({rdoKey:r.id,nrdo:r.nrdo||'—',disc:(r.disciplina||'(SEM DISCIPLINA)').toUpperCase(),data:r.data,dataFmt:formatarDataBR(r.data),obra:r.obra||'—',
+      registros.push({rdoKey:r.id,nrdo:r.nrdo||'—',disc:((ehDiscVarias(r.disciplina)&&String((o&&o.disciplina)||'').trim()?o.disciplina:r.disciplina)||'(SEM DISCIPLINA)').toUpperCase(),data:r.data,dataFmt:formatarDataBR(r.data),obra:r.obra||'—',
         encarregado:(r.encarregado||'—').toUpperCase(),projeto:String(o.nome||'').trim().toUpperCase(),status:o.status,
         horas:a.horas,normais:a.normais,he70:a.he70,he100:a.he100,semDiv:a.semDiv,c:a.c,feriado:r.feriado_nome||'',descricao});
     });
@@ -15278,9 +15373,11 @@ body.dark .ose-orc-nota.info{color:#93c5fd}
   async function lerExecutadoNuvem(){
     const c=cliente();
     const pag=(tabela,cols,filtro)=>lerPaginado((a,b)=>{ let q=c.from(tabela).select(cols); if(filtro) q=filtro(q); return q.order('id',{ascending:true}).range(a,b); });
+    // OSEs já com a disciplina de cada uma; se o banco ainda não tem a coluna (SQL 27), lê sem ela.
+    const lerOses=async()=>{ try{ return await pag('rdo_oses','rdo_id,ose_numero,nome,status,disciplina'); }catch(e){ if(/disciplina/i.test(String((e&&(e.message||e.details))||''))) return await pag('rdo_oses','rdo_id,ose_numero,nome,status'); throw e; } };
     const r=await Promise.all([
       pag('rdos','id,nrdo,data,obra,disciplina,encarregado,feriado_nome'),
-      pag('rdo_oses','rdo_id,ose_numero,nome,status'),
+      lerOses(),
       pag('rdo_workers','rdo_id,hrs,horas_normais,horas_extra_70,horas_extra_100,horas_extra_projeto,horas_extra_extraescopo'),
       pag('rdo_oses','rdo_id,ose_numero,descricao',q=>q.eq('status','ext'))   // descrição só do Extra Escopo (é o único detalhe mostrado)
     ]);
@@ -15370,9 +15467,9 @@ body.dark .ose-orc-nota.info{color:#93c5fd}
   function listaDisciplinas(){
     const m=new Map();
     const add=n=>{ n=(n||'').trim(); if(!n) return; const k=kDisc(n); if(k&&!m.has(k)) m.set(k,n); };
-    document.querySelectorAll('#h-disc option').forEach(o=>add(o.value));
+    document.querySelectorAll('#h-disc option').forEach(o=>{ if(!ehDiscVarias(o.value)) add(o.value); }); // "VÁRIAS" não é uma disciplina orçável
     est.disciplinas.forEach(d=>add(d.disciplina));
-    est.registros.forEach(r=>add(r.disc));
+    est.registros.forEach(r=>{ if(!ehDiscVarias(r.disc)) add(r.disc); });
     return [...m.entries()].map(([k,n])=>({k,n}));
   }
 
